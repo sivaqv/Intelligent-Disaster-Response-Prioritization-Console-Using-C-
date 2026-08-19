@@ -108,6 +108,46 @@
             font-size: 0.9rem;
         }
 
+        /* Search Autocomplete Box */
+        .search-wrapper {
+            position: relative;
+            width: 100%;
+        }
+
+        .search-results {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            max-height: 180px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            margin-top: 4px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+        }
+
+        .search-item {
+            padding: 9px 12px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            border-bottom: 1px solid #27354d;
+        }
+
+        .search-item:hover {
+            background-color: var(--accent-blue);
+            color: white;
+        }
+
+        .search-item small {
+            display: block;
+            font-size: 0.72rem;
+            color: #94a3b8;
+        }
+
         input[type="range"] {
             width: 100%;
             accent-color: var(--accent-blue);
@@ -258,8 +298,8 @@
             </div>
 
             <div>
-                <label>Location (Auto-fills on Map Tap)</label>
-                <input type="text" id="location" placeholder="Tap location on satellite map..." value="Downtown Sector 4">
+                <label>Location (Auto-fills from Map Search / Tap)</label>
+                <input type="text" id="location" placeholder="Search or tap location..." value="Saveetha University - SIMATS, Thandalam">
             </div>
 
             <div>
@@ -273,21 +313,27 @@
             </div>
 
             <div class="range-container">
-                <label>Risk Factor (1-10): <span id="riskVal" class="range-value">5</span></label>
-                <input type="range" id="risk" min="1" max="10" value="5" oninput="document.getElementById('riskVal').innerText = this.value">
+                <label>Risk Factor (1-10): <span id="riskVal" class="range-value">7</span></label>
+                <input type="range" id="risk" min="1" max="10" value="7" oninput="document.getElementById('riskVal').innerText = this.value">
             </div>
 
             <button class="btn-blue" onclick="reportIncidentManual()">Report Incident</button>
         </div>
 
-        <!-- Middle Column: Satellite Map & Active Incidents Queue -->
+        <!-- Middle Column: Satellite Map & Search & Active Incidents -->
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
                 <h2>Satellite Incident Map</h2>
-                <span class="map-hint">📍 Tap anywhere on map to report</span>
+                <span class="map-hint">📍 Tap or search any location</span>
+            </div>
+
+            <!-- Location Search Input Bar with Suggestions -->
+            <div class="search-wrapper">
+                <input type="text" id="mapSearchInput" placeholder="🔍 Search location (e.g., 'Saveetha', 'Thandalam', 'Poonamallee')..." oninput="handleLocationSearch(this.value)">
+                <div id="searchResults" class="search-results"></div>
             </div>
             
-            <!-- Real Satellite Map -->
+            <!-- Leaflet Satellite Map -->
             <div id="map"></div>
 
             <h2>Active Incidents Queue <span id="incidentCount" class="badge">0</span></h2>
@@ -334,17 +380,62 @@
         let activeIncidents = [];
         let nextId = 1;
         let map, tempMarker;
-        let mapLayers = [];
 
-        // 1. Initialize High-Resolution Satellite Map (ESRI World Imagery)
+        // Built-in presets for Saveetha and surrounding zones for instantaneous autocomplete
+        const saveethaLocations = [
+            {
+                name: "Saveetha Institute of Medical and Technical Sciences (SIMATS)",
+                desc: "Saveetha Nagar, Thandalam, Chennai",
+                lat: 13.0284,
+                lng: 80.0169,
+                risk: 8
+            },
+            {
+                name: "Saveetha Engineering College (SEC)",
+                desc: "Saveetha Nagar, Thandalam, NH 48",
+                lat: 13.0245,
+                lng: 80.0180,
+                risk: 7
+            },
+            {
+                name: "Saveetha Medical College and Hospital",
+                desc: "Saveetha Nagar, Thandalam Main Campus",
+                lat: 13.0298,
+                lng: 80.0142,
+                risk: 9
+            },
+            {
+                name: "Saveetha Dental College and Hospitals",
+                desc: "Velappanchavadi, Poonamallee High Road, Chennai",
+                lat: 13.0569,
+                lng: 80.1388,
+                risk: 7
+            },
+            {
+                name: "Saveetha College of Pharmacy",
+                desc: "Thandalam Campus, Chennai",
+                lat: 13.0270,
+                lng: 80.0155,
+                risk: 6
+            },
+            {
+                name: "Saveetha School of Law",
+                desc: "Poonamallee Bypass Road, Chennai",
+                lat: 13.0489,
+                lng: 80.0912,
+                risk: 5
+            }
+        ];
+
+        // 1. Initialize High-Resolution Satellite Map
         function initSatelliteMap() {
-            // Default center coordinate (can be customized)
-            const initialCoords = [13.0827, 80.2707]; // Chennai coordinates default
-            map = L.map('map').setView(initialCoords, 13);
+            // Default center around Saveetha / Thandalam
+            const defaultCoords = [13.0284, 80.0169];
+            map = L.map('map').setView(defaultCoords, 15);
 
             // Satellite Layer
             L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+                attribution: 'Tiles &copy; Esri &mdash; Satellite Imagery',
                 maxZoom: 18
             }).addTo(map);
 
@@ -354,30 +445,103 @@
                 maxZoom: 18
             }).addTo(map);
 
-            // Map Click Event -> One Tap Auto Incident Registration
+            // Initial Marker on Saveetha
+            tempMarker = L.marker(defaultCoords).addTo(map)
+                .bindPopup(`<b>Saveetha SIMATS Main Campus</b><br>13.0284, 80.0169`)
+                .openPopup();
+
+            // Map Click Event -> Tap to Auto-Select
             map.on('click', function(e) {
                 const lat = e.latlng.lat.toFixed(5);
                 const lng = e.latlng.lng.toFixed(5);
-                
-                // Show temporary marker
-                if (tempMarker) map.removeLayer(tempMarker);
-                tempMarker = L.marker([lat, lng]).addTo(map)
-                    .bindPopup(`<b>Selected Coordinates:</b><br>${lat}, ${lng}`)
-                    .openPopup();
-
-                const locField = document.getElementById('location');
-                locField.value = `Zone [Lat: ${lat}, Lng: ${lng}]`;
-
-                // Auto-set intelligent simulated risk depending on position
-                const simulatedRisk = Math.floor(Math.random() * 5) + 5;
-                const simulatedCasualties = Math.floor(Math.random() * 4);
-                document.getElementById('risk').value = simulatedRisk;
-                document.getElementById('riskVal').innerText = simulatedRisk;
-                document.getElementById('casualties').value = simulatedCasualties;
-
-                log(`Map tapped at (${lat}, ${lng}). Auto-assigned Risk: ${simulatedRisk}/10`);
+                selectLocationCoordinates(lat, lng, `Zone [Lat: ${lat}, Lng: ${lng}]`, Math.floor(Math.random() * 4) + 6);
             });
         }
+
+        // 2. Handle Search Autocomplete for Saveetha & Global Places
+        let searchTimeout;
+        function handleLocationSearch(query) {
+            const resultsBox = document.getElementById('searchResults');
+            const q = query.trim().toLowerCase();
+
+            if (q.length === 0) {
+                resultsBox.style.display = 'none';
+                return;
+            }
+
+            // Check internal Saveetha preset database first
+            const matches = saveethaLocations.filter(loc => 
+                loc.name.toLowerCase().includes(q) || loc.desc.toLowerCase().includes(q)
+            );
+
+            let html = '';
+            matches.forEach(loc => {
+                html += `
+                    <div class="search-item" onclick="chooseSearchResult(${loc.lat}, ${loc.lng}, '${loc.name}', ${loc.risk})">
+                        <strong>📍 ${loc.name}</strong>
+                        <small>${loc.desc}</small>
+                    </div>
+                `;
+            });
+
+            if (matches.length > 0) {
+                resultsBox.innerHTML = html;
+                resultsBox.style.display = 'block';
+            } else {
+                // If not in local presets, query OpenStreetMap Geocoder (Nominatim)
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => {
+                    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`)
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data && data.length > 0) {
+                                html = data.slice(0, 5).map(item => `
+                                    <div class="search-item" onclick="chooseSearchResult(${item.lat}, ${item.lon}, '${item.display_name.replace(/'/g, "\\'")}', 6)">
+                                        <strong>📍 ${item.display_name.split(',')[0]}</strong>
+                                        <small>${item.display_name}</small>
+                                    </div>
+                                `).join('');
+                                resultsBox.innerHTML = html;
+                                resultsBox.style.display = 'block';
+                            } else {
+                                resultsBox.innerHTML = `<div class="search-item" style="color: #94a3b8;">No matching locations found.</div>`;
+                                resultsBox.style.display = 'block';
+                            }
+                        })
+                        .catch(() => {
+                            resultsBox.style.display = 'none';
+                        });
+                }, 300);
+            }
+        }
+
+        function chooseSearchResult(lat, lng, name, risk) {
+            document.getElementById('searchResults').style.display = 'none';
+            document.getElementById('mapSearchInput').value = name;
+            selectLocationCoordinates(lat, lng, name, risk);
+        }
+
+        function selectLocationCoordinates(lat, lng, labelText, riskVal) {
+            map.flyTo([lat, lng], 16, { animate: true, duration: 1.2 });
+
+            if (tempMarker) map.removeLayer(tempMarker);
+            tempMarker = L.marker([lat, lng]).addTo(map)
+                .bindPopup(`<b>Selected:</b><br>${labelText}`)
+                .openPopup();
+
+            document.getElementById('location').value = labelText;
+            document.getElementById('risk').value = riskVal;
+            document.getElementById('riskVal').innerText = riskVal;
+
+            log(`Location set to "${labelText}". Auto-assigned Risk: ${riskVal}/10`);
+        }
+
+        // Close search list on outside click
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.search-wrapper')) {
+                document.getElementById('searchResults').style.display = 'none';
+            }
+        });
 
         function log(msg) {
             const box = document.getElementById('logBox');
@@ -386,7 +550,6 @@
             box.scrollTop = box.scrollHeight;
         }
 
-        // Module 2: Priority Computation Formula
         function calculatePriority(type, casualties, damage, risk) {
             let mult = 1.0;
             if (type.includes("Fire")) mult = 1.3;
@@ -400,21 +563,20 @@
         // Module 1: Incident Intake
         function reportIncidentManual() {
             const type = document.getElementById('disasterType').value;
-            const location = document.getElementById('location').value.trim() || 'Unknown Sector';
+            const location = document.getElementById('location').value.trim() || 'Saveetha Zone';
             const casualties = parseInt(document.getElementById('casualties').value) || 0;
             const damage = parseInt(document.getElementById('damage').value) || 1;
             const risk = parseInt(document.getElementById('risk').value) || 1;
 
             const score = calculatePriority(type, casualties, damage, risk);
 
-            // Extract lat/lng if created via map tap, or use random jitter around center
             let lat, lng;
             if (tempMarker) {
                 lat = tempMarker.getLatLng().lat;
                 lng = tempMarker.getLatLng().lng;
             } else {
-                lat = 13.0827 + (Math.random() - 0.5) * 0.05;
-                lng = 80.2707 + (Math.random() - 0.5) * 0.05;
+                lat = 13.0284;
+                lng = 80.0169;
             }
 
             const incident = {
@@ -429,28 +591,22 @@
                 lng
             };
 
-            // Draw danger hotspot circle on the satellite map
+            // Add Red Warning Hotspot Circle on Satellite Map
             const circle = L.circle([lat, lng], {
                 color: score > 80 ? '#ef4444' : '#f59e0b',
                 fillColor: score > 80 ? '#ef4444' : '#f59e0b',
                 fillOpacity: 0.5,
-                radius: 350 + (damage * 40)
+                radius: 250 + (damage * 30)
             }).addTo(map);
 
-            circle.bindPopup(`<b>Incident #${incident.id} - ${incident.type}</b><br>Priority Score: ${score.toFixed(1)}<br>Status: Awaiting Dispatch`);
+            circle.bindPopup(`<b>Incident #${incident.id} - ${incident.type}</b><br>${location}<br><b>Priority Score:</b> ${score.toFixed(1)}`);
             incident.circleLayer = circle;
 
             activeIncidents.push(incident);
             activeIncidents.sort((a, b) => b.score - a.score);
 
-            log(`Incident #${incident.id} (${type} at ${location}) registered. Priority Score: ${score.toFixed(1)}`);
+            log(`Incident #${incident.id} (${type} at ${location}) queued. Score: ${score.toFixed(1)}`);
             renderIncidents();
-
-            // Clear temporary pointer
-            if (tempMarker) {
-                map.removeLayer(tempMarker);
-                tempMarker = null;
-            }
         }
 
         function renderIncidents() {
@@ -492,14 +648,14 @@
             resources.fireTrucks -= allocFire;
             resources.rescueTeams -= allocRescue;
 
-            // Update map circle to blue (dispatched / in progress)
+            // Turn Hotspot Green upon Dispatch
             if (inc.circleLayer) {
                 inc.circleLayer.setStyle({ color: '#10b981', fillColor: '#10b981' });
-                inc.circleLayer.setPopupContent(`<b>Incident #${inc.id} [DISPATCHED]</b><br>Units en route: ${allocAmb} Amb, ${allocFire} Fire, ${allocRescue} Rescue`);
+                inc.circleLayer.setPopupContent(`<b>Incident #${inc.id} [DISPATCHED]</b><br>${inc.location}<br>Units En Route: ${allocAmb} Amb, ${allocFire} Fire, ${allocRescue} Rescue`);
             }
 
             updateResourceUI();
-            log(`Dispatched to #${inc.id} (${inc.location}): ${allocAmb} Amb, ${allocFire} Fire, ${allocRescue} Rescue.`);
+            log(`Dispatched units to #${inc.id} (${inc.location}): ${allocAmb} Amb, ${allocFire} Fire, ${allocRescue} Rescue.`);
             renderIncidents();
         }
 
@@ -528,7 +684,6 @@
             }
         }
 
-        // Initialize map on page load
         window.onload = initSatelliteMap;
     </script>
 </body>
