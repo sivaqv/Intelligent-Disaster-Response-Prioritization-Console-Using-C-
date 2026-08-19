@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Intelligent Disaster Response Console</title>
+    <style>
+        :root {
+            --bg-color: #0b1120;
+            --card-bg: #131b2e;
+            --border-color: #1e293b;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            padding: 24px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        header h1 {
+            color: #818cf8;
+            font-size: 1.8rem;
+            margin-bottom: 6px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 320px 1fr 340px;
+            gap: 20px;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .card h2 {
+            font-size: 1.1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .badge {
+            background-color: var(--accent-blue);
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+        }
+
+        label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        select, input[type="text"], input[type="number"] {
+            width: 100%;
+            background-color: #0f172a;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 10px;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-blue);
+        }
+
+        .range-container {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .range-value {
+            font-weight: bold;
+            color: var(--accent-blue);
+        }
+
+        button {
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .btn-blue {
+            background-color: var(--accent-blue);
+            color: white;
+            padding: 12px;
+        }
+
+        .btn-green {
+            background-color: var(--accent-green);
+            color: white;
+            padding: 14px;
+            font-size: 1rem;
+            width: 100%;
+            margin-top: auto;
+        }
+
+        .btn-secondary {
+            background-color: #334155;
+            color: white;
+            padding: 8px 12px;
+            font-size: 0.85rem;
+        }
+
+        /* Map Grid */
+        .map-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 6px;
+        }
+
+        .map-cell {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 10px 6px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .map-cell:hover {
+            border-color: var(--accent-blue);
+            background: #27354d;
+        }
+
+        .map-cell.selected {
+            border-color: var(--accent-blue);
+            background: #1d4ed8;
+            color: white;
+        }
+
+        .map-cell.active-incident {
+            border-color: var(--accent-red);
+            background: #7f1d1d;
+        }
+
+        /* Resource Grid */
+        .resource-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .resource-box {
+            background: #0f172a;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            text-align: center;
+            padding: 12px 6px;
+        }
+
+        .resource-box span {
+            font-size: 1.4rem;
+            font-weight: bold;
+            display: block;
+            margin-top: 4px;
+        }
+
+        .resource-box p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* Queue & Logs */
+        .incident-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .incident-item {
+            background: #0f172a;
+            border-left: 4px solid var(--accent-blue);
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+
+        .incident-item.high {
+            border-left-color: var(--accent-red);
+        }
+
+        .log-box {
+            background: #090d16;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 0.78rem;
+            height: 180px;
+            overflow-y: auto;
+            color: #38bdf8;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Intelligent Disaster Response Console</h1>
+        <p>Real-time Prioritization & Resource Dispatch</p>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- Module 1: Report Incident / Map Tap -->
+        <div class="card">
+            <h2>Report Incident</h2>
+
+            <div>
+                <label>Interactive Map (Tap a Zone):</label>
+                <div class="map-grid">
+                    <div class="map-cell" onclick="selectZone('A1', 'Port District', 9, this)"><strong>A1</strong><br>Port Ind.</div>
+                    <div class="map-cell" onclick="selectZone('A2', 'Old Town', 7, this)"><strong>A2</strong><br>Old Town</div>
+                    <div class="map-cell" onclick="selectZone('A3', 'Metro Center', 6, this)"><strong>A3</strong><br>Metro Ctr</div>
+                    <div class="map-cell" onclick="selectZone('B1', 'Industrial Area', 10, this)"><strong>B1</strong><br>Chemical</div>
+                    <div class="map-cell" onclick="selectZone('B2', 'Central Square', 8, this)"><strong>B2</strong><br>Transit Hub</div>
+                    <div class="map-cell" onclick="selectZone('B3', 'Suburbs West', 3, this)"><strong>B3</strong><br>Suburbs</div>
+                    <div class="map-cell" onclick="selectZone('C1', 'Tech Park', 5, this)"><strong>C1</strong><br>Tech Park</div>
+                    <div class="map-cell" onclick="selectZone('C2', 'East Basin', 8, this)"><strong>C2</strong><br>River Basin</div>
+                    <div class="map-cell" onclick="selectZone('C3', 'Hospital Zone', 9, this)"><strong>C3</strong><br>Medical Ctr</div>
+                </div>
+            </div>
+
+            <div>
+                <label>Disaster Type</label>
+                <select id="disasterType">
+                    <option value="Fire">Fire</option>
+                    <option value="Earthquake">Earthquake</option>
+                    <option value="Flood">Flood</option>
+                    <option value="Industrial Hazard">Industrial Hazard</option>
+                </select>
+            </div>
+
+            <div>
+                <label>Location / Selected Zone</label>
+                <input type="text" id="location" placeholder="e.g. Downtown Sector 4" value="A1 - Port District">
+            </div>
+
+            <div>
+                <label>Casualties</label>
+                <input type="number" id="casualties" value="0" min="0">
+            </div>
+
+            <div class="range-container">
+                <label>Damage Level (1-10): <span id="damageVal" class="range-value">5</span></label>
+                <input type="range" id="damage" min="1" max="10" value="5" oninput="document.getElementById('damageVal').innerText = this.value">
+            </div>
+
+            <div class="range-container">
+                <label>Risk Factor (1-10): <span id="riskVal" class="range-value">9</span></label>
+                <input type="range" id="risk" min="1" max="10" value="9" oninput="document.getElementById('riskVal').innerText = this.value">
+            </div>
+
+            <button class="btn-blue" onclick="reportIncident()">Report Incident</button>
+        </div>
+
+        <!-- Middle Column: Active Incidents & Process Dispatch -->
+        <div class="card">
+            <h2>Active Incidents <span id="incidentCount" class="badge">0</span></h2>
+            <div id="incidentList" class="incident-list">
+                <p style="color: var(--text-muted); font-size: 0.9rem;">No active incidents</p>
+            </div>
+            <button class="btn-green" onclick="processNextDispatch()">Process Next Dispatch</button>
+        </div>
+
+        <!-- Right Column: Resource Status & Logs -->
+        <div class="card">
+            <h2>Resource Status</h2>
+            <div class="resource-grid">
+                <div class="resource-box">
+                    <p>🚑 Ambulances</p>
+                    <span id="ambCount">5</span>
+                </div>
+                <div class="resource-box">
+                    <p>🚒 Fire Trucks</p>
+                    <span id="fireCount">3</span>
+                </div>
+                <div class="resource-box">
+                    <p>⛑️ Rescue Teams</p>
+                    <span id="rescueCount">3</span>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+                <button class="btn-secondary" style="flex: 1;" onclick="setCustomResources()">Set Resources</button>
+                <button class="btn-secondary" style="flex: 1;" onclick="resetResources()">Reset Defaults</button>
+            </div>
+
+            <h2 style="margin-top: 10px;">Dispatch Log</h2>
+            <div id="logBox" class="log-box">
+                [System initialized.]
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let resources = { ambulances: 5, fireTrucks: 3, rescueTeams: 3 };
+        let activeIncidents = [];
+        let nextId = 1;
+
+        function log(msg) {
+            const box = document.getElementById('logBox');
+            const time = new Date().toLocaleTimeString();
+            box.innerHTML += `<div>[${time}] ${msg}</div>`;
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function selectZone(code, name, baseRisk, elem) {
+            document.querySelectorAll('.map-cell').forEach(c => c.classList.remove('selected'));
+            elem.classList.add('selected');
+            document.getElementById('location').value = `${code} - ${name}`;
+            document.getElementById('risk').value = baseRisk;
+            document.getElementById('riskVal').innerText = baseRisk;
+        }
+
+        function calculatePriority(type, casualties, damage, risk) {
+            let mult = 1.0;
+            if (type === "Fire") mult = 1.3;
+            else if (type === "Earthquake") mult = 1.5;
+            else if (type === "Flood") mult = 1.2;
+            else if (type === "Industrial Hazard") mult = 1.6;
+
+            return ((casualties * 10) + (damage * 4) + (risk * 5)) * mult;
+        }
+
+        function reportIncident() {
+            const type = document.getElementById('disasterType').value;
+            const location = document.getElementById('location').value.trim() || 'Unknown Sector';
+            const casualties = parseInt(document.getElementById('casualties').value) || 0;
+            const damage = parseInt(document.getElementById('damage').value) || 1;
+            const risk = parseInt(document.getElementById('risk').value) || 1;
+
+            const score = calculatePriority(type, casualties, damage, risk);
+
+            const incident = {
+                id: nextId++,
+                type,
+                location,
+                casualties,
+                damage,
+                risk,
+                score
+            };
+
+            activeIncidents.push(incident);
+            // Sort by priority descending (Max-Heap equivalent)
+            activeIncidents.sort((a, b) => b.score - a.score);
+
+            log(`Incident #${incident.id} (${type} at ${location}) reported. Priority Score: ${score.toFixed(1)}`);
+            renderIncidents();
+        }
+
+        function renderIncidents() {
+            const list = document.getElementById('incidentList');
+            document.getElementById('incidentCount').innerText = activeIncidents.length;
+
+            if (activeIncidents.length === 0) {
+                list.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">No active incidents</p>`;
+                return;
+            }
+
+            list.innerHTML = activeIncidents.map(inc => `
+                <div class="incident-item ${inc.score > 80 ? 'high' : ''}">
+                    <strong>#${inc.id} - ${inc.type}</strong> (${inc.location})<br>
+                    Casualties: ${inc.casualties} | Damage: ${inc.damage}/10 | Risk: ${inc.risk}/10<br>
+                    <span style="color: #38bdf8; font-weight: bold;">Priority Score: ${inc.score.toFixed(1)}</span>
+                </div>
+            `).join('');
+        }
+
+        function processNextDispatch() {
+            if (activeIncidents.length === 0) {
+                alert("No active incidents to dispatch!");
+                return;
+            }
+
+            const inc = activeIncidents.shift(); // Takes highest priority
+
+            const reqAmb = Math.max(1, Math.floor((inc.casualties + 1) / 2));
+            const reqFire = (inc.type === "Fire" || inc.type === "Industrial Hazard") ? Math.max(1, Math.floor(inc.damage / 3)) : 0;
+            const reqRescue = Math.max(1, Math.floor((inc.damage + inc.risk) / 4));
+
+            const allocAmb = Math.min(resources.ambulances, reqAmb);
+            const allocFire = Math.min(resources.fireTrucks, reqFire);
+            const allocRescue = Math.min(resources.rescueTeams, reqRescue);
+
+            resources.ambulances -= allocAmb;
+            resources.fireTrucks -= allocFire;
+            resources.rescueTeams -= allocRescue;
+
+            updateResourceUI();
+            log(`Dispatched to #${inc.id} (${inc.location}): ${allocAmb} Amb, ${allocFire} Fire, ${allocRescue} Rescue.`);
+            renderIncidents();
+        }
+
+        function updateResourceUI() {
+            document.getElementById('ambCount').innerText = resources.ambulances;
+            document.getElementById('fireCount').innerText = resources.fireTrucks;
+            document.getElementById('rescueCount').innerText = resources.rescueTeams;
+        }
+
+        function resetResources() {
+            resources = { ambulances: 5, fireTrucks: 3, rescueTeams: 3 };
+            updateResourceUI();
+            log("Resources reset to default.");
+        }
+
+        function setCustomResources() {
+            const a = prompt("Enter Ambulances count:", resources.ambulances);
+            const f = prompt("Enter Fire Trucks count:", resources.fireTrucks);
+            const r = prompt("Enter Rescue Teams count:", resources.rescueTeams);
+            if (a !== null && f !== null && r !== null) {
+                resources.ambulances = parseInt(a) || 0;
+                resources.fireTrucks = parseInt(f) || 0;
+                resources.rescueTeams = parseInt(r) || 0;
+                updateResourceUI();
+                log("Resources manually adjusted.");
+            }
+        }
+    </script>
+</body>
+</html>
