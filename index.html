@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Intelligent Disaster Response Console</title>
+    
+    <!-- Leaflet CSS for Satellite Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
     <style>
         :root {
             --bg-color: #0b1120;
@@ -26,18 +30,18 @@
         body {
             background-color: var(--bg-color);
             color: var(--text-main);
-            padding: 24px;
+            padding: 20px;
         }
 
         header {
             text-align: center;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
         }
 
         header h1 {
             color: #818cf8;
             font-size: 1.8rem;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }
 
         header p {
@@ -47,11 +51,11 @@
 
         .dashboard-grid {
             display: grid;
-            grid-template-columns: 320px 1fr 340px;
-            gap: 20px;
+            grid-template-columns: 340px 1fr 340px;
+            gap: 16px;
         }
 
-        @media (max-width: 1024px) {
+        @media (max-width: 1200px) {
             .dashboard-grid {
                 grid-template-columns: 1fr;
             }
@@ -61,10 +65,10 @@
             background-color: var(--card-bg);
             border: 1px solid var(--border-color);
             border-radius: 12px;
-            padding: 20px;
+            padding: 16px;
             display: flex;
             flex-direction: column;
-            gap: 16px;
+            gap: 14px;
         }
 
         .card h2 {
@@ -87,7 +91,7 @@
         }
 
         label {
-            font-size: 0.85rem;
+            font-size: 0.82rem;
             color: var(--text-muted);
             margin-bottom: 4px;
             display: block;
@@ -98,9 +102,10 @@
             background-color: #0f172a;
             border: 1px solid var(--border-color);
             color: var(--text-main);
-            padding: 10px;
+            padding: 9px;
             border-radius: 6px;
             outline: none;
+            font-size: 0.9rem;
         }
 
         input[type="range"] {
@@ -111,7 +116,7 @@
         .range-container {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 2px;
         }
 
         .range-value {
@@ -143,49 +148,30 @@
             padding: 14px;
             font-size: 1rem;
             width: 100%;
-            margin-top: auto;
         }
 
         .btn-secondary {
             background-color: #334155;
             color: white;
             padding: 8px 12px;
-            font-size: 0.85rem;
+            font-size: 0.82rem;
         }
 
-        /* Map Grid */
-        .map-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            margin-top: 6px;
+        /* Map Container Styling */
+        #map {
+            height: 380px;
+            width: 100%;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            z-index: 1;
         }
 
-        .map-cell {
-            background: #1e293b;
-            border: 1px solid #334155;
-            border-radius: 6px;
-            padding: 10px 6px;
-            text-align: center;
-            cursor: pointer;
-            font-size: 0.75rem;
-            transition: all 0.2s;
-        }
-
-        .map-cell:hover {
-            border-color: var(--accent-blue);
-            background: #27354d;
-        }
-
-        .map-cell.selected {
-            border-color: var(--accent-blue);
-            background: #1d4ed8;
-            color: white;
-        }
-
-        .map-cell.active-incident {
-            border-color: var(--accent-red);
-            background: #7f1d1d;
+        .map-hint {
+            font-size: 0.8rem;
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            gap: 4px;
         }
 
         /* Resource Grid */
@@ -200,18 +186,18 @@
             border: 1px solid var(--border-color);
             border-radius: 8px;
             text-align: center;
-            padding: 12px 6px;
+            padding: 10px 4px;
         }
 
         .resource-box span {
-            font-size: 1.4rem;
+            font-size: 1.3rem;
             font-weight: bold;
             display: block;
-            margin-top: 4px;
+            margin-top: 2px;
         }
 
         .resource-box p {
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             color: var(--text-muted);
         }
 
@@ -220,16 +206,16 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
-            max-height: 400px;
+            max-height: 230px;
             overflow-y: auto;
         }
 
         .incident-item {
             background: #0f172a;
             border-left: 4px solid var(--accent-blue);
-            padding: 12px;
+            padding: 10px;
             border-radius: 4px;
-            font-size: 0.85rem;
+            font-size: 0.82rem;
         }
 
         .incident-item.high {
@@ -242,8 +228,8 @@
             border-radius: 6px;
             padding: 10px;
             font-family: monospace;
-            font-size: 0.78rem;
-            height: 180px;
+            font-size: 0.75rem;
+            height: 200px;
             overflow-y: auto;
             color: #38bdf8;
         }
@@ -253,42 +239,27 @@
 
     <header>
         <h1>Intelligent Disaster Response Console</h1>
-        <p>Real-time Prioritization & Resource Dispatch</p>
+        <p>Satellite Map Integrated Prioritization & Resource Dispatch</p>
     </header>
 
     <div class="dashboard-grid">
-        <!-- Module 1: Report Incident / Map Tap -->
+        <!-- Module 1: Report Incident Form -->
         <div class="card">
             <h2>Report Incident</h2>
 
             <div>
-                <label>Interactive Map (Tap a Zone):</label>
-                <div class="map-grid">
-                    <div class="map-cell" onclick="selectZone('A1', 'Port District', 9, this)"><strong>A1</strong><br>Port Ind.</div>
-                    <div class="map-cell" onclick="selectZone('A2', 'Old Town', 7, this)"><strong>A2</strong><br>Old Town</div>
-                    <div class="map-cell" onclick="selectZone('A3', 'Metro Center', 6, this)"><strong>A3</strong><br>Metro Ctr</div>
-                    <div class="map-cell" onclick="selectZone('B1', 'Industrial Area', 10, this)"><strong>B1</strong><br>Chemical</div>
-                    <div class="map-cell" onclick="selectZone('B2', 'Central Square', 8, this)"><strong>B2</strong><br>Transit Hub</div>
-                    <div class="map-cell" onclick="selectZone('B3', 'Suburbs West', 3, this)"><strong>B3</strong><br>Suburbs</div>
-                    <div class="map-cell" onclick="selectZone('C1', 'Tech Park', 5, this)"><strong>C1</strong><br>Tech Park</div>
-                    <div class="map-cell" onclick="selectZone('C2', 'East Basin', 8, this)"><strong>C2</strong><br>River Basin</div>
-                    <div class="map-cell" onclick="selectZone('C3', 'Hospital Zone', 9, this)"><strong>C3</strong><br>Medical Ctr</div>
-                </div>
-            </div>
-
-            <div>
                 <label>Disaster Type</label>
                 <select id="disasterType">
-                    <option value="Fire">Fire</option>
-                    <option value="Earthquake">Earthquake</option>
-                    <option value="Flood">Flood</option>
-                    <option value="Industrial Hazard">Industrial Hazard</option>
+                    <option value="Fire">🔥 Fire</option>
+                    <option value="Earthquake">🌋 Earthquake</option>
+                    <option value="Flood">🌊 Flood</option>
+                    <option value="Industrial Hazard">☣️ Industrial Hazard</option>
                 </select>
             </div>
 
             <div>
-                <label>Location / Selected Zone</label>
-                <input type="text" id="location" placeholder="e.g. Downtown Sector 4" value="A1 - Port District">
+                <label>Location (Auto-fills on Map Tap)</label>
+                <input type="text" id="location" placeholder="Tap location on satellite map..." value="Downtown Sector 4">
             </div>
 
             <div>
@@ -302,23 +273,31 @@
             </div>
 
             <div class="range-container">
-                <label>Risk Factor (1-10): <span id="riskVal" class="range-value">9</span></label>
-                <input type="range" id="risk" min="1" max="10" value="9" oninput="document.getElementById('riskVal').innerText = this.value">
+                <label>Risk Factor (1-10): <span id="riskVal" class="range-value">5</span></label>
+                <input type="range" id="risk" min="1" max="10" value="5" oninput="document.getElementById('riskVal').innerText = this.value">
             </div>
 
-            <button class="btn-blue" onclick="reportIncident()">Report Incident</button>
+            <button class="btn-blue" onclick="reportIncidentManual()">Report Incident</button>
         </div>
 
-        <!-- Middle Column: Active Incidents & Process Dispatch -->
+        <!-- Middle Column: Satellite Map & Active Incidents Queue -->
         <div class="card">
-            <h2>Active Incidents <span id="incidentCount" class="badge">0</span></h2>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h2>Satellite Incident Map</h2>
+                <span class="map-hint">📍 Tap anywhere on map to report</span>
+            </div>
+            
+            <!-- Real Satellite Map -->
+            <div id="map"></div>
+
+            <h2>Active Incidents Queue <span id="incidentCount" class="badge">0</span></h2>
             <div id="incidentList" class="incident-list">
-                <p style="color: var(--text-muted); font-size: 0.9rem;">No active incidents</p>
+                <p style="color: var(--text-muted); font-size: 0.85rem;">No active incidents pending dispatch.</p>
             </div>
             <button class="btn-green" onclick="processNextDispatch()">Process Next Dispatch</button>
         </div>
 
-        <!-- Right Column: Resource Status & Logs -->
+        <!-- Right Column: Resource Status & Dispatch Log -->
         <div class="card">
             <h2>Resource Status</h2>
             <div class="resource-grid">
@@ -343,15 +322,62 @@
 
             <h2 style="margin-top: 10px;">Dispatch Log</h2>
             <div id="logBox" class="log-box">
-                [System initialized.]
+                [System initialized satellite telemetry.]
             </div>
         </div>
     </div>
 
+    <!-- Leaflet JS for Satellite Mapping -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
         let resources = { ambulances: 5, fireTrucks: 3, rescueTeams: 3 };
         let activeIncidents = [];
         let nextId = 1;
+        let map, tempMarker;
+        let mapLayers = [];
+
+        // 1. Initialize High-Resolution Satellite Map (ESRI World Imagery)
+        function initSatelliteMap() {
+            // Default center coordinate (can be customized)
+            const initialCoords = [13.0827, 80.2707]; // Chennai coordinates default
+            map = L.map('map').setView(initialCoords, 13);
+
+            // Satellite Layer
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+                maxZoom: 18
+            }).addTo(map);
+
+            // Labels/Streets Overlay
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; CartoDB',
+                maxZoom: 18
+            }).addTo(map);
+
+            // Map Click Event -> One Tap Auto Incident Registration
+            map.on('click', function(e) {
+                const lat = e.latlng.lat.toFixed(5);
+                const lng = e.latlng.lng.toFixed(5);
+                
+                // Show temporary marker
+                if (tempMarker) map.removeLayer(tempMarker);
+                tempMarker = L.marker([lat, lng]).addTo(map)
+                    .bindPopup(`<b>Selected Coordinates:</b><br>${lat}, ${lng}`)
+                    .openPopup();
+
+                const locField = document.getElementById('location');
+                locField.value = `Zone [Lat: ${lat}, Lng: ${lng}]`;
+
+                // Auto-set intelligent simulated risk depending on position
+                const simulatedRisk = Math.floor(Math.random() * 5) + 5;
+                const simulatedCasualties = Math.floor(Math.random() * 4);
+                document.getElementById('risk').value = simulatedRisk;
+                document.getElementById('riskVal').innerText = simulatedRisk;
+                document.getElementById('casualties').value = simulatedCasualties;
+
+                log(`Map tapped at (${lat}, ${lng}). Auto-assigned Risk: ${simulatedRisk}/10`);
+            });
+        }
 
         function log(msg) {
             const box = document.getElementById('logBox');
@@ -360,25 +386,19 @@
             box.scrollTop = box.scrollHeight;
         }
 
-        function selectZone(code, name, baseRisk, elem) {
-            document.querySelectorAll('.map-cell').forEach(c => c.classList.remove('selected'));
-            elem.classList.add('selected');
-            document.getElementById('location').value = `${code} - ${name}`;
-            document.getElementById('risk').value = baseRisk;
-            document.getElementById('riskVal').innerText = baseRisk;
-        }
-
+        // Module 2: Priority Computation Formula
         function calculatePriority(type, casualties, damage, risk) {
             let mult = 1.0;
-            if (type === "Fire") mult = 1.3;
-            else if (type === "Earthquake") mult = 1.5;
-            else if (type === "Flood") mult = 1.2;
-            else if (type === "Industrial Hazard") mult = 1.6;
+            if (type.includes("Fire")) mult = 1.3;
+            else if (type.includes("Earthquake")) mult = 1.5;
+            else if (type.includes("Flood")) mult = 1.2;
+            else if (type.includes("Industrial")) mult = 1.6;
 
             return ((casualties * 10) + (damage * 4) + (risk * 5)) * mult;
         }
 
-        function reportIncident() {
+        // Module 1: Incident Intake
+        function reportIncidentManual() {
             const type = document.getElementById('disasterType').value;
             const location = document.getElementById('location').value.trim() || 'Unknown Sector';
             const casualties = parseInt(document.getElementById('casualties').value) || 0;
@@ -387,6 +407,16 @@
 
             const score = calculatePriority(type, casualties, damage, risk);
 
+            // Extract lat/lng if created via map tap, or use random jitter around center
+            let lat, lng;
+            if (tempMarker) {
+                lat = tempMarker.getLatLng().lat;
+                lng = tempMarker.getLatLng().lng;
+            } else {
+                lat = 13.0827 + (Math.random() - 0.5) * 0.05;
+                lng = 80.2707 + (Math.random() - 0.5) * 0.05;
+            }
+
             const incident = {
                 id: nextId++,
                 type,
@@ -394,15 +424,33 @@
                 casualties,
                 damage,
                 risk,
-                score
+                score,
+                lat,
+                lng
             };
 
+            // Draw danger hotspot circle on the satellite map
+            const circle = L.circle([lat, lng], {
+                color: score > 80 ? '#ef4444' : '#f59e0b',
+                fillColor: score > 80 ? '#ef4444' : '#f59e0b',
+                fillOpacity: 0.5,
+                radius: 350 + (damage * 40)
+            }).addTo(map);
+
+            circle.bindPopup(`<b>Incident #${incident.id} - ${incident.type}</b><br>Priority Score: ${score.toFixed(1)}<br>Status: Awaiting Dispatch`);
+            incident.circleLayer = circle;
+
             activeIncidents.push(incident);
-            // Sort by priority descending (Max-Heap equivalent)
             activeIncidents.sort((a, b) => b.score - a.score);
 
-            log(`Incident #${incident.id} (${type} at ${location}) reported. Priority Score: ${score.toFixed(1)}`);
+            log(`Incident #${incident.id} (${type} at ${location}) registered. Priority Score: ${score.toFixed(1)}`);
             renderIncidents();
+
+            // Clear temporary pointer
+            if (tempMarker) {
+                map.removeLayer(tempMarker);
+                tempMarker = null;
+            }
         }
 
         function renderIncidents() {
@@ -410,7 +458,7 @@
             document.getElementById('incidentCount').innerText = activeIncidents.length;
 
             if (activeIncidents.length === 0) {
-                list.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">No active incidents</p>`;
+                list.innerHTML = `<p style="color: var(--text-muted); font-size: 0.85rem;">No active incidents pending dispatch.</p>`;
                 return;
             }
 
@@ -423,16 +471,17 @@
             `).join('');
         }
 
+        // Module 3: Dynamic Dispatch Decision Engine
         function processNextDispatch() {
             if (activeIncidents.length === 0) {
                 alert("No active incidents to dispatch!");
                 return;
             }
 
-            const inc = activeIncidents.shift(); // Takes highest priority
+            const inc = activeIncidents.shift();
 
             const reqAmb = Math.max(1, Math.floor((inc.casualties + 1) / 2));
-            const reqFire = (inc.type === "Fire" || inc.type === "Industrial Hazard") ? Math.max(1, Math.floor(inc.damage / 3)) : 0;
+            const reqFire = (inc.type.includes("Fire") || inc.type.includes("Industrial")) ? Math.max(1, Math.floor(inc.damage / 3)) : 0;
             const reqRescue = Math.max(1, Math.floor((inc.damage + inc.risk) / 4));
 
             const allocAmb = Math.min(resources.ambulances, reqAmb);
@@ -442,6 +491,12 @@
             resources.ambulances -= allocAmb;
             resources.fireTrucks -= allocFire;
             resources.rescueTeams -= allocRescue;
+
+            // Update map circle to blue (dispatched / in progress)
+            if (inc.circleLayer) {
+                inc.circleLayer.setStyle({ color: '#10b981', fillColor: '#10b981' });
+                inc.circleLayer.setPopupContent(`<b>Incident #${inc.id} [DISPATCHED]</b><br>Units en route: ${allocAmb} Amb, ${allocFire} Fire, ${allocRescue} Rescue`);
+            }
 
             updateResourceUI();
             log(`Dispatched to #${inc.id} (${inc.location}): ${allocAmb} Amb, ${allocFire} Fire, ${allocRescue} Rescue.`);
@@ -472,6 +527,9 @@
                 log("Resources manually adjusted.");
             }
         }
+
+        // Initialize map on page load
+        window.onload = initSatelliteMap;
     </script>
 </body>
 </html>
