@@ -109,9 +109,15 @@
         }
 
         /* Search Autocomplete Box */
+        .search-container {
+            display: flex;
+            gap: 6px;
+            position: relative;
+        }
+
         .search-wrapper {
             position: relative;
-            width: 100%;
+            flex: 1;
         }
 
         .search-results {
@@ -122,19 +128,20 @@
             background: #1e293b;
             border: 1px solid #334155;
             border-radius: 6px;
-            max-height: 180px;
+            max-height: 220px;
             overflow-y: auto;
             z-index: 1000;
             display: none;
             margin-top: 4px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            box-shadow: 0 4px 16px rgba(0,0,0,0.6);
         }
 
         .search-item {
-            padding: 9px 12px;
+            padding: 10px 12px;
             font-size: 0.85rem;
             cursor: pointer;
             border-bottom: 1px solid #27354d;
+            transition: background 0.15s;
         }
 
         .search-item:hover {
@@ -146,6 +153,11 @@
             display: block;
             font-size: 0.72rem;
             color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        .search-item:hover small {
+            color: #e2e8f0;
         }
 
         input[type="range"] {
@@ -279,11 +291,11 @@
 
     <header>
         <h1>Intelligent Disaster Response Console</h1>
-        <p>Satellite Map Integrated Prioritization & Resource Dispatch</p>
+        <p>Global Satellite Map Telemetry & Automated Priority Dispatch</p>
     </header>
 
     <div class="dashboard-grid">
-        <!-- Module 1: Report Incident Form -->
+        <!-- Module 1: Incident Intake Form -->
         <div class="card">
             <h2>Report Incident</h2>
 
@@ -298,8 +310,8 @@
             </div>
 
             <div>
-                <label>Location (Auto-fills from Map Search / Tap)</label>
-                <input type="text" id="location" placeholder="Search or tap location..." value="Saveetha University - SIMATS, Thandalam">
+                <label>Selected Location (Auto-fills from Search/Map)</label>
+                <input type="text" id="location" placeholder="Search or tap location..." value="Poonamallee, Chennai">
             </div>
 
             <div>
@@ -320,17 +332,20 @@
             <button class="btn-blue" onclick="reportIncidentManual()">Report Incident</button>
         </div>
 
-        <!-- Middle Column: Satellite Map & Search & Active Incidents -->
+        <!-- Middle Column: Satellite Map with Global Search -->
         <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-                <h2>Satellite Incident Map</h2>
-                <span class="map-hint">📍 Tap or search any location</span>
+                <h2>Satellite Navigation Map</h2>
+                <span class="map-hint">📍 Search any place or tap on map</span>
             </div>
 
-            <!-- Location Search Input Bar with Suggestions -->
-            <div class="search-wrapper">
-                <input type="text" id="mapSearchInput" placeholder="🔍 Search location (e.g., 'Saveetha', 'Thandalam', 'Poonamallee')..." oninput="handleLocationSearch(this.value)">
-                <div id="searchResults" class="search-results"></div>
+            <!-- Global Search Input Bar -->
+            <div class="search-container">
+                <div class="search-wrapper">
+                    <input type="text" id="mapSearchInput" placeholder="🔍 Search any city, place, college (e.g. Poonamallee, Saveetha, America)..." oninput="debounceSearch(this.value)" onkeydown="if(event.key==='Enter') executeFirstSearch();">
+                    <div id="searchResults" class="search-results"></div>
+                </div>
+                <button class="btn-secondary" onclick="executeFirstSearch()">Search</button>
             </div>
             
             <!-- Leaflet Satellite Map -->
@@ -380,165 +395,162 @@
         let activeIncidents = [];
         let nextId = 1;
         let map, tempMarker;
-
-        // Built-in presets for Saveetha and surrounding zones for instantaneous autocomplete
-        const saveethaLocations = [
-            {
-                name: "Saveetha Institute of Medical and Technical Sciences (SIMATS)",
-                desc: "Saveetha Nagar, Thandalam, Chennai",
-                lat: 13.0284,
-                lng: 80.0169,
-                risk: 8
-            },
-            {
-                name: "Saveetha Engineering College (SEC)",
-                desc: "Saveetha Nagar, Thandalam, NH 48",
-                lat: 13.0245,
-                lng: 80.0180,
-                risk: 7
-            },
-            {
-                name: "Saveetha Medical College and Hospital",
-                desc: "Saveetha Nagar, Thandalam Main Campus",
-                lat: 13.0298,
-                lng: 80.0142,
-                risk: 9
-            },
-            {
-                name: "Saveetha Dental College and Hospitals",
-                desc: "Velappanchavadi, Poonamallee High Road, Chennai",
-                lat: 13.0569,
-                lng: 80.1388,
-                risk: 7
-            },
-            {
-                name: "Saveetha College of Pharmacy",
-                desc: "Thandalam Campus, Chennai",
-                lat: 13.0270,
-                lng: 80.0155,
-                risk: 6
-            },
-            {
-                name: "Saveetha School of Law",
-                desc: "Poonamallee Bypass Road, Chennai",
-                lat: 13.0489,
-                lng: 80.0912,
-                risk: 5
-            }
-        ];
+        let currentSearchResults = [];
 
         // 1. Initialize High-Resolution Satellite Map
         function initSatelliteMap() {
-            // Default center around Saveetha / Thandalam
-            const defaultCoords = [13.0284, 80.0169];
-            map = L.map('map').setView(defaultCoords, 15);
+            // Default center on Poonamallee / Chennai region
+            const defaultCoords = [13.0489, 80.0912];
+            map = L.map('map').setView(defaultCoords, 14);
 
-            // Satellite Layer
+            // Satellite Layer (ESRI World Imagery)
             L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                attribution: 'Tiles &copy; Esri &mdash; Satellite Imagery',
+                attribution: 'Tiles &copy; Esri Satellite',
                 maxZoom: 18
             }).addTo(map);
 
-            // Labels/Streets Overlay
+            // Labels/Roads Overlay
             L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', {
                 attribution: '&copy; CartoDB',
                 maxZoom: 18
             }).addTo(map);
 
-            // Initial Marker on Saveetha
+            // Initial Marker
             tempMarker = L.marker(defaultCoords).addTo(map)
-                .bindPopup(`<b>Saveetha SIMATS Main Campus</b><br>13.0284, 80.0169`)
+                .bindPopup(`<b>Poonamallee Region</b><br>13.0489, 80.0912`)
                 .openPopup();
 
-            // Map Click Event -> Tap to Auto-Select
+            // Map Click Event -> Direct Tap
             map.on('click', function(e) {
                 const lat = e.latlng.lat.toFixed(5);
                 const lng = e.latlng.lng.toFixed(5);
-                selectLocationCoordinates(lat, lng, `Zone [Lat: ${lat}, Lng: ${lng}]`, Math.floor(Math.random() * 4) + 6);
+                
+                // Fetch reverse geocode name from OSM
+                fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        const placeName = data && data.display_name ? data.display_name.split(',').slice(0, 3).join(',') : `Coordinates [${lat}, ${lng}]`;
+                        selectLocationCoordinates(lat, lng, placeName, 15, Math.floor(Math.random() * 4) + 6);
+                    })
+                    .catch(() => {
+                        selectLocationCoordinates(lat, lng, `Coordinates [${lat}, ${lng}]`, 15, 6);
+                    });
             });
         }
 
-        // 2. Handle Search Autocomplete for Saveetha & Global Places
+        // 2. Global Location Search (Handles Saveetha, Poonamallee, America, London, etc.)
         let searchTimeout;
-        function handleLocationSearch(query) {
-            const resultsBox = document.getElementById('searchResults');
-            const q = query.trim().toLowerCase();
-
+        function debounceSearch(query) {
+            clearTimeout(searchTimeout);
+            const q = query.trim();
             if (q.length === 0) {
-                resultsBox.style.display = 'none';
+                document.getElementById('searchResults').style.display = 'none';
                 return;
             }
+            searchTimeout = setTimeout(() => {
+                searchLocation(q);
+            }, 300);
+        }
 
-            // Check internal Saveetha preset database first
-            const matches = saveethaLocations.filter(loc => 
-                loc.name.toLowerCase().includes(q) || loc.desc.toLowerCase().includes(q)
-            );
+        function searchLocation(query) {
+            const resultsBox = document.getElementById('searchResults');
 
-            let html = '';
-            matches.forEach(loc => {
-                html += `
-                    <div class="search-item" onclick="chooseSearchResult(${loc.lat}, ${loc.lng}, '${loc.name}', ${loc.risk})">
-                        <strong>📍 ${loc.name}</strong>
-                        <small>${loc.desc}</small>
-                    </div>
-                `;
-            });
+            // Query OpenStreetMap Nominatim for Universal Worldwide Locations
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=6&addressdetails=1`)
+                .then(res => res.json())
+                .then(data => {
+                    currentSearchResults = data;
+                    if (!data || data.length === 0) {
+                        resultsBox.innerHTML = `<div class="search-item" style="color: #94a3b8;">No matching location found.</div>`;
+                        resultsBox.style.display = 'block';
+                        return;
+                    }
 
-            if (matches.length > 0) {
-                resultsBox.innerHTML = html;
-                resultsBox.style.display = 'block';
+                    resultsBox.innerHTML = data.map((item, index) => {
+                        const title = item.display_name.split(',')[0];
+                        const subtitle = item.display_name.split(',').slice(1, 4).join(',');
+                        
+                        // Determine smart zoom level based on location type
+                        let zoom = 15;
+                        if (item.type === 'country' || item.class === 'boundary') zoom = 5;
+                        else if (item.type === 'state' || item.type === 'administrative') zoom = 7;
+                        else if (item.type === 'city') zoom = 11;
+                        else if (item.type === 'town' || item.type === 'suburb') zoom = 14;
+
+                        return `
+                            <div class="search-item" onclick="chooseSearchResult(${index})">
+                                <strong>📍 ${title}</strong>
+                                <small>${subtitle || item.display_name}</small>
+                            </div>
+                        `;
+                    }).join('');
+
+                    resultsBox.style.display = 'block';
+                })
+                .catch(() => {
+                    resultsBox.style.display = 'none';
+                });
+        }
+
+        function chooseSearchResult(index) {
+            const item = currentSearchResults[index];
+            if (!item) return;
+
+            const lat = parseFloat(item.lat);
+            const lng = parseFloat(item.lon);
+            const title = item.display_name.split(',').slice(0, 3).join(',');
+
+            // Determine zoom level
+            let zoom = 15;
+            if (item.type === 'country' || item.class === 'boundary') zoom = 5;
+            else if (item.type === 'state') zoom = 7;
+            else if (item.type === 'city') zoom = 11;
+            else if (item.type === 'town' || item.type === 'suburb') zoom = 14;
+
+            document.getElementById('searchResults').style.display = 'none';
+            document.getElementById('mapSearchInput').value = title;
+
+            // Generate an appropriate base risk score depending on area density
+            const risk = (zoom <= 7) ? 9 : Math.floor(Math.random() * 4) + 6;
+            selectLocationCoordinates(lat, lng, title, zoom, risk);
+        }
+
+        function executeFirstSearch() {
+            if (currentSearchResults.length > 0) {
+                chooseSearchResult(0);
             } else {
-                // If not in local presets, query OpenStreetMap Geocoder (Nominatim)
-                clearTimeout(searchTimeout);
-                searchTimeout = setTimeout(() => {
-                    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}`)
+                const q = document.getElementById('mapSearchInput').value.trim();
+                if (q.length > 0) {
+                    fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`)
                         .then(res => res.json())
                         .then(data => {
                             if (data && data.length > 0) {
-                                html = data.slice(0, 5).map(item => `
-                                    <div class="search-item" onclick="chooseSearchResult(${item.lat}, ${item.lon}, '${item.display_name.replace(/'/g, "\\'")}', 6)">
-                                        <strong>📍 ${item.display_name.split(',')[0]}</strong>
-                                        <small>${item.display_name}</small>
-                                    </div>
-                                `).join('');
-                                resultsBox.innerHTML = html;
-                                resultsBox.style.display = 'block';
-                            } else {
-                                resultsBox.innerHTML = `<div class="search-item" style="color: #94a3b8;">No matching locations found.</div>`;
-                                resultsBox.style.display = 'block';
+                                currentSearchResults = data;
+                                chooseSearchResult(0);
                             }
-                        })
-                        .catch(() => {
-                            resultsBox.style.display = 'none';
                         });
-                }, 300);
+                }
             }
         }
 
-        function chooseSearchResult(lat, lng, name, risk) {
-            document.getElementById('searchResults').style.display = 'none';
-            document.getElementById('mapSearchInput').value = name;
-            selectLocationCoordinates(lat, lng, name, risk);
-        }
-
-        function selectLocationCoordinates(lat, lng, labelText, riskVal) {
-            map.flyTo([lat, lng], 16, { animate: true, duration: 1.2 });
+        function selectLocationCoordinates(lat, lng, labelText, zoomLevel, riskVal) {
+            map.flyTo([lat, lng], zoomLevel || 15, { animate: true, duration: 1.5 });
 
             if (tempMarker) map.removeLayer(tempMarker);
             tempMarker = L.marker([lat, lng]).addTo(map)
-                .bindPopup(`<b>Selected:</b><br>${labelText}`)
+                .bindPopup(`<b>Location Target:</b><br>${labelText}`)
                 .openPopup();
 
             document.getElementById('location').value = labelText;
             document.getElementById('risk').value = riskVal;
             document.getElementById('riskVal').innerText = riskVal;
 
-            log(`Location set to "${labelText}". Auto-assigned Risk: ${riskVal}/10`);
+            log(`Indicator moved to "${labelText}". Estimated Risk: ${riskVal}/10`);
         }
 
         // Close search list on outside click
         document.addEventListener('click', function(e) {
-            if (!e.target.closest('.search-wrapper')) {
+            if (!e.target.closest('.search-container')) {
                 document.getElementById('searchResults').style.display = 'none';
             }
         });
@@ -550,6 +562,7 @@
             box.scrollTop = box.scrollHeight;
         }
 
+        // Module 2: Dynamic Priority Computation
         function calculatePriority(type, casualties, damage, risk) {
             let mult = 1.0;
             if (type.includes("Fire")) mult = 1.3;
@@ -563,7 +576,7 @@
         // Module 1: Incident Intake
         function reportIncidentManual() {
             const type = document.getElementById('disasterType').value;
-            const location = document.getElementById('location').value.trim() || 'Saveetha Zone';
+            const location = document.getElementById('location').value.trim() || 'Custom Location';
             const casualties = parseInt(document.getElementById('casualties').value) || 0;
             const damage = parseInt(document.getElementById('damage').value) || 1;
             const risk = parseInt(document.getElementById('risk').value) || 1;
@@ -575,8 +588,8 @@
                 lat = tempMarker.getLatLng().lat;
                 lng = tempMarker.getLatLng().lng;
             } else {
-                lat = 13.0284;
-                lng = 80.0169;
+                lat = 13.0489;
+                lng = 80.0912;
             }
 
             const incident = {
@@ -596,7 +609,7 @@
                 color: score > 80 ? '#ef4444' : '#f59e0b',
                 fillColor: score > 80 ? '#ef4444' : '#f59e0b',
                 fillOpacity: 0.5,
-                radius: 250 + (damage * 30)
+                radius: 300 + (damage * 35)
             }).addTo(map);
 
             circle.bindPopup(`<b>Incident #${incident.id} - ${incident.type}</b><br>${location}<br><b>Priority Score:</b> ${score.toFixed(1)}`);
